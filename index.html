@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f4ea">
+<title>粤语打卡本</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#1d362b;background:#f5f4ea;line-height:1.55;--green:#18523c;--muted:#53675c;--line:#d5dfd4;--paper:#fffef9}
+*{box-sizing:border-box}body{margin:0}main{max-width:760px;margin:auto;padding:26px 18px 48px}
+h1,h2,h3,p{margin:0 0 .55rem}h1{font-size:clamp(2rem,8vw,3.6rem);letter-spacing:.03em}h2{font-size:1.55rem}h3{font-size:1.05rem}
+small,.muted{color:var(--muted)}nav,.row,.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}nav{gap:4px;margin:18px 0;border-bottom:1px solid var(--line)}nav button{border:0;border-radius:0;background:none;flex:1;white-space:nowrap;border-bottom:3px solid transparent}nav button[aria-current=page]{border-bottom-color:var(--green);font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:9px 11px;min-height:44px}button{cursor:pointer}a{color:var(--green);font-weight:650;text-underline-offset:3px}button.primary{background:var(--green);color:white;border-color:var(--green);font-weight:700}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b85a2c;outline-offset:2px}
+.hero{background:var(--green);color:#fffef9;border-radius:22px;padding:24px;margin-bottom:14px}.hero p{color:#e1eee2}.hero select{color:#1d362b;max-width:100%}.hero .row{justify-content:space-between}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0;overflow-wrap:anywhere}.check{display:flex;gap:9px;align-items:center;font-weight:700;min-height:44px}.check input{width:21px;height:21px;min-height:0;accent-color:var(--green)}
+.phrases{margin:6px 0;padding-left:1.3rem}.phrases li{margin:.35rem 0}.phrases small{display:block}.minutes{width:5.6rem}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats strong{display:block;font-size:1.9rem}.fields{display:grid;gap:10px}.fields label{display:grid;gap:4px}.fields textarea{resize:vertical}.tag{display:inline-block;background:#e9efdf;border-radius:100px;padding:2px 9px;margin-bottom:6px;font-size:.85rem}.notice{min-height:1.6em;margin-top:8px}.alert{color:#883419}.spaced{justify-content:space-between}.wide{width:100%}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><p id="todayDate" class="muted"></p><h1>粤语打卡本</h1></header>
+<nav aria-label="页面">
+<button type="button" data-page="practice" aria-current="page">今日练习</button>
+<button type="button" data-page="history">学习记录</button>
+<button type="button" data-page="library">资料库</button>
+</nav>
+<p id="status" class="notice" role="status" aria-live="polite"></p>
+
+<section id="practice" aria-label="今日练习">
+<div class="hero">
+<div class="row"><h2 id="lessonTitle"></h2><label>选择练习 <select id="lesson"></select></label></div>
+<p id="progress"></p>
+</div>
+<form id="practiceForm">
+<div class="card">
+<label class="check"><input type="checkbox" name="listen">听力</label>
+<p id="listenPrompt"></p>
+<p><a id="listenLink" target="_blank" rel="noopener noreferrer">打开听力资料 ↗</a></p>
+</div>
+<div class="card">
+<label class="check"><input type="checkbox" name="repeat">跟读</label>
+<ol id="phrases" class="phrases"></ol>
+</div>
+<div class="card">
+<label class="check"><input type="checkbox" name="speak">开口</label>
+<p id="speakPrompt"></p>
+</div>
+<div class="card">
+<h3>加到今天的资料</h3><div id="todayLinks"></div>
+<button id="chooseResource" type="button">去资料库添加</button>
+</div>
+<div class="row"><label>实际用时 <input class="minutes" name="minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" required value="0"> 分钟</label>
+<button class="primary" type="submit">保存今日打卡</button></div>
+</form>
+</section>
+
+<section id="history" aria-label="学习记录" hidden>
+<h2>本周进度</h2><p id="weekRange" class="muted"></p>
+<div class="stats"><div class="card"><strong id="weekDays">0</strong>学习天数</div><div class="card"><strong id="weekMinutes">0</strong>累计分钟</div></div>
+<h2>打卡记录</h2><div id="records"></div>
+<div class="card">
+<h3>备份</h3><p class="muted">导入会覆盖当前打卡和资料。换设备前可以先导出。</p>
+<div class="actions"><button id="export" type="button">导出备份</button><button id="import" type="button">导入备份</button></div>
+<input id="backup" type="file" accept=".json,application/json" hidden>
+</div>
+</section>
+
+<section id="library" aria-label="资料库" hidden>
+<div class="row spaced"><h2>粤语资料库</h2><button id="add" class="primary" type="button">添加资料</button></div>
+<form id="resourceForm" class="card fields" hidden>
+<h3 id="editorTitle">添加资料</h3>
+<label>标题 <input name="title" maxlength="100" required></label>
+<label>链接 <input name="url" type="url" maxlength="2048" placeholder="https://…" required></label>
+<label>分类 <select name="category"><option>发音</option><option>听力</option><option>日常对话</option></select></label>
+<label>练习备注 <textarea name="note" maxlength="400" rows="2"></textarea></label>
+<div class="actions"><button class="primary" type="submit">保存资料</button><button id="cancelEdit" type="button">取消</button></div>
+</form>
+<label>按分类筛选 <select id="filter"><option value="">全部</option><option>发音</option><option>听力</option><option>日常对话</option></select></label>
+<div id="resources"></div>
+</section>
+</main>
+<script>
+'use strict';
+const audio = 'https://www.cantoneseclass101.com/lesson-library/getting-started-with-cantoneseclass101';
+const dialogue = 'https://www.cantoneseclass101.com/lesson-library/grammar-and-culture-for-cantonese-beginners';
+const dictionary = 'https://humanum.arts.cuhk.edu.hk/Lexis/lexi-can/main.php';
+const jyutping = 'https://lshk.org/jyutping-scheme/';
+
+const lessons = [
+  {
+    title:'自我介绍', url:audio,
+    listen:'找「What’s Your Name?」或「Self-Introduction」，先听一遍，再留意对方怎么说自己的名字。',
+    phrases:[['你好。','nei5 hou2','你好。'],['我叫阿琪。','ngo5 giu3 aa3 kei4','我叫阿琪。'],['好高興識到你。','hou2 gou1 hing3 sik1 dou2 nei5','很高兴认识你。']],
+    speak:'换成自己的名字，脱稿说 30 秒。可以用手机录音留作对比。'
+  },
+  {
+    title:'打招呼', url:dictionary,
+    listen:'在字库查「早」「晨」「近」「排」，听读音，再试着把字连起来读。',
+    phrases:[['早晨。','zou2 san4','早上好。'],['你近排點呀？','nei5 gan6 paai4 dim2 aa3','你最近怎么样？'],['我幾好呀。','ngo5 gei2 hou2 aa3','我挺好的。']],
+    speak:'想象早上碰到一个朋友，先打招呼，再问对方最近怎么样。'
+  },
+  {
+    title:'道谢', url:audio,
+    listen:'找「Thank You!」和「You’re Welcome!」，听对方道谢和回应的语气。',
+    phrases:[['唔該晒。','m4 goi1 saai3','多谢你帮忙。'],['多謝你。','do1 ze6 nei5','谢谢你。'],['唔使客氣。','m4 sai2 haak3 hei3','不用客气。']],
+    speak:'分别想象有人帮你扶门、有人送你礼物。前者试说「唔該晒」，后者试说「多謝你」。'
+  },
+  {
+    title:'买东西和问价', url:dialogue,
+    listen:'找「Running Late in Hong Kong」，留意「幾」在询问数量时的发音。',
+    phrases:[['呢個幾錢呀？','ni1 go3 gei2 cin2 aa3','这个多少钱？'],['可唔可以平啲呀？','ho2 m4 ho2 ji5 peng4 di1 aa3','能便宜一点吗？'],['我要呢個。','ngo5 jiu3 ni1 go3','我要这个。']],
+    speak:'拿起身边一样东西，模拟问价、还价，再说你要买它。'
+  },
+  {
+    title:'餐厅点餐', url:dictionary,
+    listen:'在字库查「茶」「凍」「奶」「飯」，听读音，再连读「凍奶茶」。',
+    phrases:[['唔該，一杯凍奶茶。','m4 goi1, jat1 bui1 dung3 naai5 caa4','麻烦来一杯冰奶茶。'],['我要呢個飯。','ngo5 jiu3 ni1 go3 faan6','我要这份饭。'],['唔該，埋單。','m4 goi1, maai4 daan1','麻烦结账。']],
+    speak:'选一份你常吃的餐和一杯饮料，完整模拟一次点餐和结账。'
+  },
+  {
+    title:'问路', url:dialogue,
+    listen:'找「Asking for Directions in Cantonese」，听问路时如何说目的地。',
+    phrases:[['唔該，地鐵站喺邊度呀？','m4 goi1, dei6 tit3 zaam6 hai2 bin1 dou6 aa3','请问地铁站在哪里？'],['一直行。','jat1 zik6 haang4','一直走。'],['喺左手邊。','hai2 zo2 sau2 bin1','在左手边。']],
+    speak:'假装给朋友指路，试着用粤语说出「一直走，在左手边」。'
+  },
+  {
+    title:'复述自我介绍', url:audio,
+    listen:'再听一遍「Self-Introduction」，挑一句你想加进自己介绍里的表达。',
+    phrases:[['我係阿琪。','ngo5 hai6 aa3 kei4','我是阿琪。'],['我鍾意跳舞。','ngo5 zung1 ji3 tiu3 mou5','我喜欢跳舞。'],['我而家學緊廣東話。','ngo5 ji4 gaa1 hok6 gan2 gwong2 dung1 waa2','我现在正在学粤语。']],
+    speak:'脱稿说 30 秒，介绍名字、兴趣和正在学粤语这件事，再跟第一天的录音比一比。'
+  }
+];
+
+const categories = ['发音','听力','日常对话'];
+const taskNames = {listen:'听力', repeat:'跟读', speak:'开口'};
+const key = 'cantonese-checkin-v1';
+const byId = id => document.getElementById(id);
+const practiceForm = byId('practiceForm');
+const resourceForm = byId('resourceForm');
+const courseSelect = byId('lesson');
+let editingId = null;
+
+function dateKey(date = new Date()) {
+  const pad = number => String(number).padStart(2, '0');
+  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
+}
+
+function parseDate(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+
+function validDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && dateKey(parseDate(value)) === value;
+}
+
+function safeURL(value) {
+  if (typeof value !== 'string' || value.length > 2048) return false;
+  try { return ['https:', 'http:'].includes(new URL(value).protocol); }
+  catch { return false; }
+}
+
+function initialState() {
+  return {
+    version:1, startDate:dateKey(), records:{}, plans:{},
+    resources:[
+      {id:'jyutping',title:'香港语言学学会粤拼方案',url:jyutping,category:'发音',note:'查声母、韵母和声调。'},
+      {id:'dictionary',title:'香港中文大学粤语审音配词字库',url:dictionary,category:'发音',note:'查字、听读音、看配词。'},
+      {id:'audio',title:'CantoneseClass101 入门听力',url:audio,category:'听力',note:'先找自我介绍和道谢。'},
+      {id:'dialogue',title:'CantoneseClass101 日常对话',url:dialogue,category:'日常对话',note:'可以从问路开始。'}
+    ]
+  };
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validLesson(value) {
+  return Number.isInteger(value) && value >= 0 && value < lessons.length;
+}
+
+function validState(value) {
+  if (!isObject(value) || value.version !== 1 || !validDate(value.startDate)
+    || !isObject(value.records) || !isObject(value.plans) || !Array.isArray(value.resources)) return false;
+
+  const ids = new Set();
+  for (const item of value.resources) {
+    if (!isObject(item) || typeof item.id !== 'string' || !item.id || ids.has(item.id)
+      || typeof item.title !== 'string' || !item.title.trim() || item.title.length > 100
+      || !safeURL(item.url) || !categories.includes(item.category)
+      || typeof item.note !== 'string' || item.note.length > 400) return false;
+    ids.add(item.id);
+  }
+
+  return Object.entries(value.records).every(([day, record]) =>
+    validDate(day) && isObject(record) && validLesson(record.lesson)
+    && Number.isInteger(record.minutes) && record.minutes >= 0 && record.minutes <= 1440
+    && Array.isArray(record.tasks) && new Set(record.tasks).size === record.tasks.length
+    && record.tasks.every(task => typeof task === 'string' && Object.hasOwn(taskNames, task)))
+    && Object.entries(value.plans).every(([day, plan]) =>
+      validDate(day) && isObject(plan) && validLesson(plan.lesson) && Array.isArray(plan.resources)
+      && new Set(plan.resources).size === plan.resources.length && plan.resources.every(id => ids.has(id)));
+}
+
+function announce(message, isError = false) {
+  const status = byId('status');
+  status.textContent = message;
+  status.classList.toggle('alert', isError);
+}
+
+function readState() {
+  const fallback = initialState();
+  try {
+    const stored = localStorage.getItem(key);
+    if (stored !== null) {
+      const parsed = JSON.parse(stored);
+      if (!validState(parsed)) throw new Error('Invalid stored data');
+      return parsed;
+    }
+    localStorage.setItem(key, JSON.stringify(fallback));
+  } catch {
+    announce('无法读取浏览器存储。若打卡无法保存，请换用普通浏览窗口或本地服务器。', true);
+  }
+  return fallback;
+}
+let state = readState();
+let activeDate = dateKey();
+
+function update(change, message) {
+  const next = JSON.parse(JSON.stringify(state));
+  change(next);
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    announce('保存失败。请检查浏览器存储设置或清理空间后重试。', true);
+    return false;
+  }
+  state = next;
+  announce(message);
+  return true;
+}
+
+function make(tag, content, className) {
+  const node = document.createElement(tag);
+  if (content !== undefined) node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+
+function link(title, url) {
+  const node = make('a', title + ' ↗');
+  node.href = url;
+  node.target = '_blank';
+  node.rel = 'noopener noreferrer';
+  return node;
+}
+
+function button(title, callback) {
+  const node = make('button', title);
+  node.type = 'button';
+  node.addEventListener('click', callback);
+  return node;
+}
+
+function defaultLesson(day) {
+  const utcDay = value => Date.parse(value + 'T00:00:00Z');
+  const elapsed = Math.floor((utcDay(day) - utcDay(state.startDate)) / 86400000);
+  return Math.max(0, Math.min(lessons.length - 1, elapsed));
+}
+
+function planFor(day, data = state) {
+  return data.plans[day] ?? {lesson:data.records[day]?.lesson ?? defaultLesson(day), resources:[]};
+}
+
+function renderProgress() {
+  const completed = Object.keys(taskNames).filter(task => practiceForm.elements[task].checked);
+  byId('progress').textContent = '今日已勾选 ' + completed.length + ' / 3 项';
+}
+
+function renderLesson() {
+  const index = Number(courseSelect.value);
+  const lesson = lessons[index];
+  byId('lessonTitle').textContent = '第 ' + (index + 1) + ' 天 · ' + lesson.title;
+  byId('listenPrompt').textContent = lesson.listen;
+  byId('listenLink').href = lesson.url;
+  byId('speakPrompt').textContent = lesson.speak;
+  byId('phrases').replaceChildren(...lesson.phrases.map(([phrase, reading, meaning]) => {
+    const item = make('li');
+    const cantonese = make('strong', phrase);
+    cantonese.lang = 'yue-Hant';
+    item.append(cantonese, make('small', reading + ' · ' + meaning));
+    return item;
+  }));
+}
+
+function renderTodayLinks() {
+  const day = activeDate;
+  const plan = planFor(day);
+  const list = byId('todayLinks');
+  list.replaceChildren();
+  for (const id of plan.resources) {
+    const item = state.resources.find(resource => resource.id === id);
+    const row = make('p', undefined, 'row');
+    row.append(link(item.title, item.url), button('移出今日', () => {
+      if (update(next => {
+        next.plans[day].resources = next.plans[day].resources.filter(value => value !== id);
+      }, '已移出今日练习。')) {
+        renderTodayLinks();
+        renderResources();
+      }
+    }));
+    list.append(row);
+  }
+  if (!list.children.length) list.append(make('p', '可以把今天想听或想跟读的链接加到这里。', 'muted'));
+}
+
+function loadPractice() {
+  const record = state.records[activeDate];
+  byId('todayDate').textContent = new Intl.DateTimeFormat('zh-CN', {dateStyle:'full'}).format(parseDate(activeDate));
+  courseSelect.value = String(planFor(activeDate).lesson);
+  practiceForm.elements.minutes.value = record?.minutes ?? 0;
+  for (const task of Object.keys(taskNames)) practiceForm.elements[task].checked = record?.tasks.includes(task) ?? false;
+  renderLesson();
+  renderProgress();
+  renderTodayLinks();
+}
+
+function renderHistory() {
+  const monday = parseDate(activeDate);
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const weekStart = dateKey(monday);
+  const entries = Object.entries(state.records).sort(([a], [b]) => b.localeCompare(a));
+  const practiced = record => record.minutes > 0 || record.tasks.length > 0;
+  const weekEntries = entries.filter(([day, record]) => day >= weekStart && day <= activeDate && practiced(record));
+  byId('weekRange').textContent = weekStart + ' 至 ' + activeDate;
+  byId('weekDays').textContent = weekEntries.length;
+  byId('weekMinutes').textContent = weekEntries.reduce((total, [, record]) => total + record.minutes, 0);
+
+  const list = byId('records');
+  list.replaceChildren();
+  for (const [day, record] of entries) {
+    const card = make('article', undefined, 'card');
+    card.append(make('h3', day + ' · ' + lessons[record.lesson].title),
+      make('p', (record.tasks.map(task => taskNames[task]).join('、') || '尚未勾选练习项') + ' · ' + record.minutes + ' 分钟'));
+    list.append(card);
+  }
+  if (!entries.length) list.append(make('p', '做完今天的练习，就可以在这里看进度。', 'muted'));
+}
+
+function openEditor(item) {
+  editingId = item?.id ?? null;
+  resourceForm.reset();
+  byId('editorTitle').textContent = item ? '编辑资料' : '添加资料';
+  if (item) {
+    for (const field of ['title','url','category','note']) resourceForm.elements[field].value = item[field];
+  }
+  resourceForm.hidden = false;
+  resourceForm.elements.title.focus();
+}
+
+function closeEditor() {
+  editingId = null;
+  resourceForm.hidden = true;
+  resourceForm.reset();
+}
+
+function renderResources() {
+  const filter = byId('filter').value;
+  const list = byId('resources');
+  const date = activeDate;
+  const included = planFor(date).resources;
+  list.replaceChildren();
+
+  for (const item of state.resources.filter(resource => !filter || resource.category === filter)) {
+    const card = make('article', undefined, 'card');
+    const heading = make('h3');
+    heading.append(link(item.title, item.url));
+    card.append(make('span', item.category, 'tag'), heading);
+    if (item.note) card.append(make('p', item.note, 'muted'));
+    const actions = make('div', undefined, 'actions');
+    const add = button(included.includes(item.id) ? '已加入今日' : '加入今日练习', () => {
+      if (update(next => {
+        const plan = planFor(date, next);
+        next.plans[date] = {...plan, resources:[...plan.resources, item.id]};
+      }, '已加入今日练习。')) {
+        renderResources();
+        renderTodayLinks();
+      }
+    });
+    add.disabled = included.includes(item.id);
+    actions.append(add, button('编辑', () => openEditor(item)), button('删除', () => {
+      if (!confirm('删除「' + item.title + '」？它也会从练习资料中移除。')) return;
+      if (update(next => {
+        next.resources = next.resources.filter(resource => resource.id !== item.id);
+        for (const plan of Object.values(next.plans)) plan.resources = plan.resources.filter(id => id !== item.id);
+      }, '资料已删除。')) {
+        if (editingId === item.id) closeEditor();
+        renderResources();
+        renderTodayLinks();
+      }
+    }));
+    card.append(actions);
+    list.append(card);
+  }
+  if (!list.children.length) list.append(make('p', '这个分类还没有资料。', 'muted'));
+}
+
+function showPage(page) {
+  for (const tab of document.querySelectorAll('nav [data-page]')) {
+    const selected = tab.dataset.page === page;
+    byId(tab.dataset.page).hidden = !selected;
+    if (selected) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  if (page === 'history') renderHistory();
+  if (page === 'library') renderResources();
+}
+
+function refreshDate() {
+  const current = dateKey();
+  if (current === activeDate) return;
+  activeDate = current;
+  loadPractice();
+  renderHistory();
+  renderResources();
+}
+
+for (const tab of document.querySelectorAll('nav [data-page]')) {
+  tab.addEventListener('click', () => {
+    refreshDate();
+    showPage(tab.dataset.page);
+  });
+}
+
+lessons.forEach((lesson, index) => courseSelect.add(new Option('第 ' + (index + 1) + ' 天 · ' + lesson.title, index)));
+courseSelect.addEventListener('change', () => {
+  const lesson = Number(courseSelect.value);
+  const day = activeDate;
+  if (update(next => {
+    next.plans[day] = {...planFor(day, next), lesson};
+  }, '已切换今日练习。')) renderLesson();
+  else courseSelect.value = String(planFor(day).lesson);
+});
+practiceForm.addEventListener('change', renderProgress);
+practiceForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const day = activeDate;
+  const lesson = Number(courseSelect.value);
+  const tasks = Object.keys(taskNames).filter(task => practiceForm.elements[task].checked);
+  const minutes = practiceForm.elements.minutes.valueAsNumber;
+  update(next => {
+    next.records[day] = {lesson, tasks, minutes};
+  }, day + ' 的打卡已保存。');
+});
+
+byId('chooseResource').addEventListener('click', () => showPage('library'));
+byId('filter').addEventListener('change', renderResources);
+byId('add').addEventListener('click', () => openEditor());
+byId('cancelEdit').addEventListener('click', closeEditor);
+resourceForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const fields = resourceForm.elements;
+  const title = fields.title.value.trim();
+  const url = fields.url.value.trim();
+  if (!title || !safeURL(url)) {
+    announce('请填写标题，并使用 http:// 或 https:// 开头的链接。', true);
+    return;
+  }
+  const id = editingId ?? ('resource-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+  const item = {id, title, url, category:fields.category.value, note:fields.note.value.trim()};
+  if (update(next => {
+    if (editingId === null) next.resources.unshift(item);
+    else next.resources = next.resources.map(resource => resource.id === id ? item : resource);
+  }, '资料已保存。')) {
+    closeEditor();
+    byId('filter').value = '';
+    renderResources();
+    renderTodayLinks();
+  }
+});
+
+byId('export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const address = URL.createObjectURL(blob);
+  const anchor = make('a');
+  anchor.href = address;
+  anchor.download = '粤语打卡备份-' + dateKey() + '.json';
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(address), 1000);
+  announce('已生成备份文件。');
+});
+byId('import').addEventListener('click', () => byId('backup').click());
+byId('backup').addEventListener('change', async event => {
+  const input = event.target;
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  let imported;
+  try {
+    imported = JSON.parse(await file.text());
+    if (!validState(imported)) throw new Error('Invalid backup');
+  } catch {
+    announce('无法导入。请选择此网站导出的 JSON 备份文件。', true);
+    return;
+  }
+  if (confirm('导入将覆盖现有打卡、练习安排和资料。继续吗？')
+    && update(next => Object.assign(next, imported), '备份已导入。')) {
+    closeEditor();
+    loadPractice();
+    renderHistory();
+    renderResources();
+  }
+});
+
+loadPractice();
+window.addEventListener('focus', refreshDate);
+window.addEventListener('storage', event => {
+  if (event.key !== key || event.newValue === null) return;
+  try {
+    const incoming = JSON.parse(event.newValue);
+    if (!validState(incoming)) return;
+    state = incoming;
+    closeEditor();
+    loadPractice();
+    renderHistory();
+    renderResources();
+    announce('已同步这个浏览器里其他页面的修改。');
+  } catch {
+    announce('无法同步另一个页面的修改。', true);
+  }
+});
+setInterval(refreshDate, 30000);
+</script>
+</body>
+</html>
